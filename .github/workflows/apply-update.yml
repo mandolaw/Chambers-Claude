@@ -1,0 +1,25 @@
+name: Apply Chambers update
+on:
+  push:
+    branches: [claude/code-quality-review-ow39td]
+    paths: [chambers-update.zip, .github/workflows/apply-update.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          [ -f chambers-update.zip ] || { echo "No update uploaded yet"; exit 0; }
+          cp chambers-update.zip /tmp/u.zip
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git checkout -q -B chambers-fixes origin/chambers-fixes
+          git rm -rq .
+          unzip -q /tmp/u.zip
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "Apply Chambers update"
+          git push origin chambers-fixes
