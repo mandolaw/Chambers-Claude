@@ -1,0 +1,24 @@
+name: Apply Chambers fixes
+on:
+  push:
+    branches: [claude/code-quality-review-ow39td]
+    paths: [.github/workflows/apply-fixes.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          echo "a87ba9cc204e693be63454b5a0258d4486019418d378a3e4fc616d01d4d8a98f  chambers-live-fixes.zip" | sha256sum -c
+          cp chambers-live-fixes.zip /tmp/fixes.zip
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git checkout -q -b chambers-fixes 3132fd91c220740a726417d47bb8e45a6415fd71
+          git rm -rq .
+          unzip -q /tmp/fixes.zip
+          git add -A
+          git commit -qm "Apply Chambers fixes"
+          git push origin chambers-fixes
