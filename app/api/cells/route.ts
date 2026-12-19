@@ -10,7 +10,12 @@ export async function POST(req: Request) {
   const { userId } = guard;
 
   const body = await req.json().catch(() => null);
-  const name = String(body?.name || "").trim() || "My Cell";
+  const name = String(body?.name || "").trim().slice(0, 60) || "My Cell";
+
+  // One Cell per person: a second one would be created but never shown
+  if (await prisma.membership.findFirst({ where: { userId } })) {
+    return NextResponse.json({ error: "You're already in a cell. Leave it first to start another." }, { status: 409 });
+  }
 
   let code = inviteCode();
   for (let i = 0; i < 5; i++) {

@@ -19,11 +19,13 @@ export async function requestNotifyPermission() {
 export function fireNotification(title: string, body: string) {
   try {
     if (!("Notification" in window) || Notification.permission !== "granted") return false;
-    new Notification(title, {
-      body,
-      tag: "chambers-" + title.replace(/\s+/g, "-").toLowerCase(),
-      silent: false,
-    });
+    const options = { body, icon: "/icon-192.png", tag: "chambers-" + title.replace(/\s+/g, "-").toLowerCase() };
+    // Phones only allow notifications through the service worker
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.ready.then((r) => r.showNotification(title, options)).catch(() => {});
+    } else {
+      new Notification(title, options);
+    }
     return true;
   } catch {
     return false;
@@ -36,23 +38,26 @@ export function useLocalReminders(morningTime: string | null, eveningTime: strin
     if (!enabled) return;
     const check = () => {
       const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      const nowStr = `${hh}:${mm}`;
+      // Browsers slow timers in background tabs, so allow a 10-minute window
+      // rather than requiring a check to land on the exact minute.
+      const isDue = (t: string | null) => {
+        if (!t) return false;
+        const [h, m] = t.split(":").map(Number);
+        const late = now.getHours() * 60 + now.getMinutes() - (h * 60 + m);
+        return late >= 0 && late < 10;
+      };
       const todayKey = now.toDateString();
 
-      if (morningTime && nowStr === morningTime) {
+      if (isDue(morningTime)) {
         const firedKey = "notif_morning_" + todayKey;
         if (!LS.get(firedKey, false)) {
-          fireNotification("Morning Prayer — Chambers", "Before the phone. Before the news. Your Rule is waiting.");
-          LS.set(firedKey, true);
+          if (fireNotification("Morning Prayer — Chambers", "Before the phone. Before the news. Your Rule is waiting.")) LS.set(firedKey, true);
         }
       }
-      if (eveningTime && nowStr === eveningTime) {
+      if (isDue(eveningTime)) {
         const firedKey = "notif_evening_" + todayKey;
         if (!LS.get(firedKey, false)) {
-          fireNotification("Evening Examen — Chambers", "Five minutes to review the day before God.");
-          LS.set(firedKey, true);
+          if (fireNotification("Evening Examen — Chambers", "Five minutes to review the day before God.")) LS.set(firedKey, true);
         }
       }
     };

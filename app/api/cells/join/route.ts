@@ -14,6 +14,9 @@ export async function POST(req: Request) {
   const cell = await prisma.cell.findUnique({ where: { inviteCode: code } });
   if (!cell) return NextResponse.json({ error: "No cell found with that code." }, { status: 404 });
 
+  const other = await prisma.membership.findFirst({ where: { userId, cellId: { not: cell.id } } });
+  if (other) return NextResponse.json({ error: "You're already in a cell. Leave it first to join another." }, { status: 409 });
+
   await prisma.membership.upsert({
     where: { userId_cellId: { userId, cellId: cell.id } },
     create: { userId, cellId: cell.id },

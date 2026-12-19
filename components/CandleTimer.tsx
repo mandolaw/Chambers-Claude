@@ -10,25 +10,24 @@ export function CandleTimer({A, onClose}: {A: string; onClose: () => void}){
   const [done,setDone]=useState(false);
   const [flicker,setFlicker]=useState(1);
   const intRef=useRef<ReturnType<typeof setInterval> | null>(null);
+  const endRef=useRef(0); // wall-clock end, so the timer stays true if the phone sleeps
 
   useEffect(()=>{
     if(!running) return;
     intRef.current=setInterval(()=>{
-      setSecs(s=>{
-        if(s<=1){
-          clearInterval(intRef.current);
-          setRunning(false);
-          setDone(true);
-          return 0;
-        }
-        return s-1;
-      });
+      const left=Math.max(0,Math.ceil((endRef.current-Date.now())/1000));
+      setSecs(left);
+      if(left===0){
+        clearInterval(intRef.current);
+        setRunning(false);
+        setDone(true);
+      }
       setFlicker(0.85+Math.random()*0.15);
     },1000);
     return ()=>clearInterval(intRef.current);
   },[running]);
 
-  const start=(m: number)=>{setMins(m);setSecs(m*60);setRunning(true);setDone(false);};
+  const start=(m: number)=>{endRef.current=Date.now()+m*60000;setMins(m);setSecs(m*60);setRunning(true);setDone(false);};
   const totalSecs=(mins||0)*60;
   const progress=mins?((totalSecs-secs)/totalSecs):0;
   const mm=Math.floor(secs/60);

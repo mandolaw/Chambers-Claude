@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const email = String(body?.email || "").trim().toLowerCase();
   const password = String(body?.password || "");
-  const name = String(body?.name || "").trim();
+  const name = String(body?.name || "").trim().slice(0, 80);
 
   if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });

@@ -40,7 +40,7 @@ export function Onboarding({onComplete}: {onComplete: (a: {seasons: string[]; ne
             <div style={{padding:"24px 22px"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"10px",marginBottom:"4px"}}>
                 <h2 style={{...sr,fontSize:"20px",fontWeight:"normal",color:C.cream,margin:0,lineHeight:1.25}}>{p.title}</h2>
-                <SpeakButton text={p.text} A={C.gold}/>
+                <SpeakButton key={p.n} text={p.text} A={C.gold}/>
               </div>
               <div style={{...sn,fontSize:"8px",letterSpacing:"2px",color:`${C.gold}65`,textTransform:"uppercase",marginBottom:"22px"}}>{p.src}</div>
               <div style={{borderLeft:`2px solid ${C.gold}45`,paddingLeft:"18px"}}>
@@ -76,7 +76,7 @@ export function Onboarding({onComplete}: {onComplete: (a: {seasons: string[]; ne
         <img src={BROTHERS_IMG} alt="" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"center 25%"}}/>
         <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,rgba(11,11,9,0.35) 0%,rgba(11,11,9,0.0) 35%,rgba(11,11,9,0.97) 100%)"}}/>
         <div style={{position:"absolute",bottom:"18px",left:"24px",right:"24px"}}>
-          <img src={LOGO_IMG} alt="Chambers" style={{width:"220px",height:"auto",objectFit:"contain",mixBlendMode:"lighten",filter:"brightness(1.05)",marginBottom:"8px"}}/>
+          <img src={LOGO_IMG} alt="Chambers" style={{display:"block",width:"150px",height:"auto",objectFit:"contain",mixBlendMode:"lighten",filter:"brightness(1.05)",marginBottom:"8px"}}/>
           <h1 style={{...sr,fontSize:"24px",fontWeight:"normal",color:C.cream,margin:"4px 0 0",lineHeight:1.15}}>Where are you<br/>right now?</h1>
         </div>
       </div>
@@ -119,7 +119,7 @@ export function Onboarding({onComplete}: {onComplete: (a: {seasons: string[]; ne
         </div>
         <div style={{display:"flex",gap:"10px",padding:"11px 14px",background:C.surface,border:`1px solid ${C.border}`,marginBottom:"18px"}}>
           <span style={{color:C.gold,fontSize:"13px",flexShrink:0,marginTop:"1px"}}>⊕</span>
-          <p style={{...sn,fontSize:"9px",color:C.dim,margin:0,lineHeight:1.65}}>Your answers stay on your device. Nothing is collected, sold, or tracked.</p>
+          <p style={{...sn,fontSize:"9px",color:C.dim,margin:0,lineHeight:1.65}}>Your answers stay on your device. An account is only needed for a Cell.</p>
         </div>
         <div style={{paddingBottom:"32px"}}>
           <button onClick={ok?handleReveal:undefined} disabled={!ok} style={{width:"100%",padding:"15px",cursor:ok?"pointer":"default",...sn,fontSize:"8px",letterSpacing:"6px",textTransform:"uppercase",transition:"all 0.4s",marginBottom:"10px",background:ok?`${C.gold}18`:"transparent",border:`1px solid ${ok?C.gold:C.border}`,color:ok?C.gold:C.dim}}>

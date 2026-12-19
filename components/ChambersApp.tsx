@@ -1,13 +1,14 @@
 "use client";
 import { useState, useEffect } from "react";
 import { C, sr, sn, SEASONS } from "@/lib/theme";
+import { getSeasonTheme } from "@/lib/liturgical";
 import { LOGO_IMG } from "@/lib/images";
-import { LS, usePersist, getStreak } from "@/lib/storage";
+import { LS, usePersist, getStreak, dateKey, parseDateKey } from "@/lib/storage";
 import { useLocalReminders } from "@/lib/notifications";
 import { NAV, PILLARS } from "@/data/nav";
-import { CAL, WEEKLY_READINGS, LONG_STUDIES, currentWeekIdx } from "@/data/studyPlans";
+import { CAL, WEEKLY_READINGS, LONG_STUDIES, currentWeekIdx, currentCycle } from "@/data/studyPlans";
 import { EXAMEN_PROMPTS } from "@/data/examen";
-import { VERSES_BY_MONTH, VERSE_TEXT } from "@/data/verses";
+import { VERSES_BY_MONTH, KJV_TEXT, fullRef, getVerseText } from "@/data/verses";
 import { PROMISES } from "@/data/promises";
 import { selectPrayers } from "@/data/prayers";
 import { Rule, Lbl } from "@/components/atoms";
@@ -73,10 +74,11 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
     LS.set("lastVisit",new Date().toISOString());
   },[]);
 
-  const cal=CAL[selMonth],season=SEASONS[cal.s],A=season.a;
+  const cal=CAL[selMonth],season=getSeasonTheme(cal.s),A=season.a;
   const todayVerse=(VERSES_BY_MONTH[cm]||[])[cd-1]||"Psalm 23:1";
-  const vKey=`${cm}-${cd}`;
-  const weekPlan=WEEKLY_READINGS[activePlanIdx!==null?activePlanIdx:weekIdx];
+  const vKey=`${today.getFullYear()}-${cm}-${cd}`;
+  const planIdx=activePlanIdx!==null?activePlanIdx:weekIdx;
+  const weekPlan=WEEKLY_READINGS[planIdx];
   const todayRead=weekPlan?.days[dow]||weekPlan?.days[0];
   const readStreak=getStreak(readDates);
   const todayRuleKey=today.toDateString();
@@ -88,14 +90,18 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
     const updated={...todayRule,[k]:!todayRule[k]};
     setRuleDone(p=>({...p,[todayRuleKey]:updated}));
     // Track in history for progress view
-    const monthKey=`${today.getFullYear()}-${String(cm+1).padStart(2,'0')}`;
-    const dayKey=today.toISOString().split("T")[0];
+    const dayKey=dateKey(today);
     setRuleHistory(p=>({...p,[dayKey]:updated}));
   };
   const markRead=key=>{
-    const wasOff=!dayChecked[key];
-    setDayChecked(p=>({...p,[key]:wasOff}));
-    if(wasOff) setReadDates(p=>[...p,today.toISOString().split("T")[0]]);
+    // Remember which day it was checked, so un-checking takes that day back off the streak
+    const was=dayChecked[key],now=dateKey(today);
+    setDayChecked(p=>({...p,[key]:was?false:now}));
+    setReadDates(p=>{
+      if(!was) return [...p,now];
+      const i=p.lastIndexOf(was);
+      return i===-1?p:p.filter((_,j)=>j!==i);
+    });
   };
   const markAnswered=id=>{
     setPrayerLog(p=>p.map(x=>x.id===id?{...x,answered:true,answeredOn:new Date().toLocaleDateString()}:x));
@@ -124,7 +130,7 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
           <div style={{...sn,fontSize:"7px",letterSpacing:"6px",textTransform:"uppercase",color:A,marginBottom:"4px",display:"flex",alignItems:"center",gap:"6px"}}>
             <span>{season.icon}</span>{season.label} · {today.getFullYear()}
           </div>
-          <img src={LOGO_IMG} alt="Chambers" style={{height:"44px",width:"auto",objectFit:"contain",mixBlendMode:"lighten",filter:"brightness(1.05) contrast(1.05)"}}/>
+          <img src={LOGO_IMG} alt="Chambers" style={{display:"block",height:"64px",width:"auto",objectFit:"contain",mixBlendMode:"lighten",filter:"brightness(1.05) contrast(1.05)"}}/>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:"10px"}}>
           {isNoonday&&(
@@ -157,14 +163,14 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
 
   {/* Seasonal Hero — the real front door, Netflix-style */}
   <SeasonalHero
-    onEnterSeason={(id)=>{ setTab("way"); setYearView(true); }}
+    onEnterSeason={()=>{ setActiveStudy(null); setActivePlanIdx(null); setYearView(false); setTab("way"); }}
   />
 
   {/* Church year quick-access (secondary, always available) */}
-  <div style={{display:"flex",alignItems:"center",gap:"10px",padding:"11px 14px",background:C.surface,border:`1px solid ${A}25`,marginBottom:"20px",cursor:"pointer"}} onClick={()=>{setTab("way");setYearView(true);}}>
+  <div style={{display:"flex",alignItems:"center",gap:"10px",padding:"11px 14px",background:C.surface,border:`1px solid ${A}25`,marginBottom:"20px",cursor:"pointer"}} onClick={()=>{setActiveStudy(null);setYearMonth(null);setTab("way");setYearView(true);}}>
     <span style={{fontSize:"18px",color:A}}>{season.icon}</span>
     <div style={{flex:1}}>
-      <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:A,marginBottom:"2px"}}>{season.label} — {cal.theme}</div>
+      <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:A,marginBottom:"2px"}}>{cal.month} — {cal.theme}</div>
       <div style={{...sn,fontSize:"8px",color:C.dim}}>{season.sub} · Tap to explore the church year</div>
     </div>
     <span style={{color:C.dim,fontSize:"14px"}}>›</span>
@@ -229,9 +235,9 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
 
   {/* Today's verse — full text */}
   <div style={{borderLeft:`2px solid ${A}45`,paddingLeft:"14px",marginBottom:"24px"}}>
-    <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:A,marginBottom:"8px"}}>{todayVerse}</div>
-    {VERSE_TEXT[todayVerse]&&(
-      <p style={{...sr,fontSize:"16px",lineHeight:1.95,color:C.cream,margin:"0 0 11px",fontStyle:"italic",opacity:0.95}}>"{VERSE_TEXT[todayVerse]}"</p>
+    <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:A,marginBottom:"8px"}}>{todayVerse}{KJV_TEXT[fullRef(todayVerse)]&&" · KJV"}</div>
+    {getVerseText(todayVerse)&&(
+      <p style={{...sr,fontSize:"16px",lineHeight:1.95,color:C.cream,margin:"0 0 11px",fontStyle:"italic",opacity:0.95}}>"{getVerseText(todayVerse)}"</p>
     )}
     <button onClick={()=>setVerseChecked(p=>({...p,[vKey]:!p[vKey]}))} style={{...sn,fontSize:"7px",letterSpacing:"2px",textTransform:"uppercase",background:verseChecked[vKey]?`${A}15`:"transparent",border:`1px solid ${verseChecked[vKey]?A:C.hi}`,color:verseChecked[vKey]?A:C.dim,padding:"6px 13px",cursor:"pointer",transition:"all 0.3s"}}>
       {verseChecked[vKey]?"✓  Meditated":"Mark Meditated"}
@@ -256,7 +262,7 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
     <div style={{display:"flex",gap:"7px",marginTop:"8px",marginBottom:"4px"}}>
       <button onClick={()=>{
                 if(journal.trim()){
-                  const entry={id:Date.now(),date:today.toLocaleDateString(),dateKey:today.toISOString().split("T")[0],prompt:EXAMEN_PROMPTS[examenIdx],text:journal.trim()};
+                  const entry={id:Date.now(),date:today.toLocaleDateString(),dateKey:dateKey(today),prompt:EXAMEN_PROMPTS[examenIdx],text:journal.trim()};
                   setJournalEntries(p=>[entry,...p.filter(e=>e.dateKey!==entry.dateKey)]);
                   setJSaved(true);setTimeout(()=>setJSaved(false),2500);
                 }
@@ -272,7 +278,7 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
           <div key={e.id} style={{marginBottom:"10px",padding:"14px",background:C.surface,border:`1px solid ${C.border}`}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"6px"}}>
               <div style={{...sn,fontSize:"7px",color:A,letterSpacing:"3px",textTransform:"uppercase"}}>{e.date}</div>
-              <div style={{...sn,fontSize:"7px",color:C.dim,opacity:0.5}}>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(e.dateKey).getDay()]}</div>
+              <div style={{...sn,fontSize:"7px",color:C.dim,opacity:0.5}}>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][parseDateKey(e.dateKey).getDay()]}</div>
             </div>
             <div style={{...sn,fontSize:"8px",color:C.dim,fontStyle:"italic",marginBottom:"7px",opacity:0.7,lineHeight:1.5}}>{e.prompt}</div>
             <p style={{...sr,fontSize:"13px",color:C.sand,margin:0,lineHeight:1.78,opacity:0.85,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical"}}>{e.text}</p>
@@ -303,7 +309,7 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
   <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:C.dim,marginBottom:"9px"}}>{weekPlan?.week}</div>
   <div style={{background:C.surface,border:`1px solid ${C.border}`,marginBottom:"22px"}}>
     {weekPlan?.days.map((d,i)=>{
-      const isT=i===dow,dk=`w${weekIdx}-${i}`,done=!!dayChecked[dk];
+      const isT=i===dow,dk=`${currentCycle()}-w${planIdx}-${i}`,done=!!dayChecked[dk];
       return <DayRow key={i} d={d} i={i} isT={isT} dk={dk} done={done} onMark={markRead} A={A} weekPlan={weekPlan}/>;
     })}
   </div>
@@ -345,8 +351,8 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
   {(()=>{
     const days=Array.from({length:30},(_,i)=>{
       const d=new Date(); d.setDate(d.getDate()-29+i); d.setHours(0,0,0,0);
-      const key=d.toISOString().split("T")[0];
-      const rule=ruleHistory[key]||ruleDone[d.toDateString()]||{};
+      const key=dateKey(d);
+      const rule=ruleDone[d.toDateString()]||ruleHistory[key]||{};
       const count=["prayer","scripture","discipline","examine","body"].filter(k=>rule[k]).length;
       const read=readDates.includes(key);
       return {key,count,read,d};
@@ -359,7 +365,6 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
         <div style={{display:"flex",gap:"3px",marginBottom:"10px",flexWrap:"wrap"}}>
           {days.map(({key,count,read})=>{
             const intensity=count===0?0:count<=2?0.2:count<=4?0.55:1;
-            const bg=count===0?(read?`${A}18`:"#1A1A17"):`${A}`;
             return(
               <div key={key} title={`${key}: ${count}/5 rule, ${read?"read":"no read"}`}
                 style={{width:"9px",height:"9px",borderRadius:"2px",
@@ -425,9 +430,9 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
         </div>
         <p style={{fontSize:"13px",lineHeight:1.82,margin:"0 0 14px",color:C.sand,opacity:0.92}}>{cal.challenges[currentPillar.key]}</p>
         <div style={{display:"flex",gap:"8px"}}>
-          <button onClick={()=>setChalDone(p=>({...p,[`${selMonth}-${currentPillar.key}`]:!p[`${selMonth}-${currentPillar.key}`]}))} style={{display:"flex",alignItems:"center",gap:"6px",background:challengeDone[`${selMonth}-${currentPillar.key}`]?`${A}20`:"transparent",border:`1px solid ${challengeDone[`${selMonth}-${currentPillar.key}`]?A:C.hi}`,color:challengeDone[`${selMonth}-${currentPillar.key}`]?A:C.dim,padding:"7px 13px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"2px",textTransform:"uppercase",transition:"all 0.3s"}}>
-            <span>{challengeDone[`${selMonth}-${currentPillar.key}`]?"✓":"○"}</span>
-            {challengeDone[`${selMonth}-${currentPillar.key}`]?"Complete":"Mark Complete"}
+          <button onClick={()=>setChalDone(p=>({...p,[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]:!p[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]}))} style={{display:"flex",alignItems:"center",gap:"6px",background:challengeDone[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]?`${A}20`:"transparent",border:`1px solid ${challengeDone[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]?A:C.hi}`,color:challengeDone[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]?A:C.dim,padding:"7px 13px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"2px",textTransform:"uppercase",transition:"all 0.3s"}}>
+            <span>{challengeDone[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]?"✓":"○"}</span>
+            {challengeDone[`${today.getFullYear()}-${selMonth}-${currentPillar.key}`]?"Complete":"Mark Complete"}
           </button>
           <button onClick={()=>setPillarIdx(i=>(i+1)%4)} style={{...sn,fontSize:"7px",color:C.dim,letterSpacing:"2px",textTransform:"uppercase",background:"transparent",border:`1px solid ${C.border}`,padding:"7px 13px",cursor:"pointer"}}>Next →</button>
         </div>
@@ -623,7 +628,7 @@ export function ChambersApp({intakeAnswers, onOpenSettings}: {intakeAnswers: any
     </div>
   )}
 
-  {prayerLog.filter(p=>!p.impossible).length===0&&!prayerLog.some(p=>p.impossible&&!p.answered)&&(
+  {prayerLog.length===0&&(
     <div style={{textAlign:"center",padding:"30px",border:`1px solid ${C.border}`,color:C.dim,fontSize:"13px",lineHeight:1.7}}>No prayers logged yet.<br/>Tap + Prayer above to begin.</div>
   )}
 

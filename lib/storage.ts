@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const getUserId = () => {
   if (typeof window === "undefined") return "server";
-  let id = localStorage.getItem("chambers_uid");
-  if (!id) {
-    id = "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
-    localStorage.setItem("chambers_uid", id);
+  const fresh = "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+  try {
+    const id = localStorage.getItem("chambers_uid");
+    if (id) return id;
+    localStorage.setItem("chambers_uid", fresh);
+  } catch {
+    // Storage blocked (e.g. private mode) — run without saving
   }
-  return id;
+  return fresh;
 };
 export const UID = getUserId();
 
@@ -35,29 +38,35 @@ export const LS = {
 
 export function usePersist<T>(key: string, def: T): [T, (v: T | ((prev: T) => T)) => void] {
   const [s, ss] = useState<T>(() => LS.get(key, def));
+  const latest = useRef(s); // newest value, so back-to-back updates don't overwrite each other
   const set = (v: T | ((prev: T) => T)) => {
-    const n = typeof v === "function" ? (v as (prev: T) => T)(s) : v;
+    const n = typeof v === "function" ? (v as (prev: T) => T)(latest.current) : v;
+    latest.current = n;
     ss(n);
     LS.set(key, n);
   };
   return [s, set];
 }
 
-export function getStreak(dates: any[]) {
-  if (!dates || !dates.length) return 0;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const sorted = [...new Set(dates)].map((d) => new Date(d as any)).sort((a, b) => b.getTime() - a.getTime());
-  let n = 0,
-    cur = new Date(today);
-  for (let d of sorted) {
-    const dd = new Date(d);
-    dd.setHours(0, 0, 0, 0);
-    const diff = (cur.getTime() - dd.getTime()) / 86400000;
-    if (diff === 0 || diff === 1) {
-      n++;
-      cur = dd;
-    } else break;
+// Calendar-day keys are LOCAL dates ("2026-12-18"), never UTC —
+// toISOString() rolls over to tomorrow during US evenings.
+export const dateKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const parseDateKey = (k: string) => {
+  const [y, m, d] = k.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+// Consecutive days, counting back from today (or yesterday, if today isn't done yet)
+export function getStreak(dates: string[]) {
+  const have = new Set(dates || []);
+  const cur = new Date();
+  cur.setHours(12, 0, 0, 0);
+  if (!have.has(dateKey(cur))) cur.setDate(cur.getDate() - 1);
+  let n = 0;
+  while (have.has(dateKey(cur))) {
+    n++;
+    cur.setDate(cur.getDate() - 1);
   }
   return n;
 }

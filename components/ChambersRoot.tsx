@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
-import { C, SEASONS } from "@/lib/theme";
+import { C } from "@/lib/theme";
+import { getSeasonTheme } from "@/lib/liturgical";
+import { upgradeSavedKeys } from "@/lib/upgradeSavedKeys";
 import { LOGO_IMG } from "@/lib/images";
 import { LS, daysSinceLastVisit } from "@/lib/storage";
 import { CAL } from "@/data/studyPlans";
@@ -18,9 +20,10 @@ export default function Root(){
   const [showSettings,setShowSettings]=useState(false);
   const [showInstall, setShowInstall] =useState(false);
 
-  const season=(SEASONS as any)[CAL[new Date().getMonth()].s];
+  const season=getSeasonTheme(CAL[new Date().getMonth()].s);
 
   useEffect(()=>{
+    upgradeSavedKeys();
     const hasVisited=LS.get("hasVisited",false);
     const days=daysSinceLastVisit();
     if(!hasVisited){
@@ -39,13 +42,15 @@ export default function Root(){
 
   const handleOnboardingDone=(a: {seasons: string[]; needs: string[]})=>{
     setAnswers(a);
+    LS.set("intakeAnswers",a);
     LS.set("hasVisited",true);
     LS.set("lastVisit",new Date().toISOString());
     setFading(true);
     setTimeout(()=>setPhase("app"),700);
   };
 
-  const handleReturnDone=()=>{
+  const handleReturnDone=(a?: {seasons: string[]; needs: string[]})=>{
+    if(a){ setAnswers(a); LS.set("intakeAnswers",a); }
     LS.set("lastVisit",new Date().toISOString());
     setPhase("app");
   };

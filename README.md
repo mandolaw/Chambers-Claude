@@ -36,6 +36,6 @@ Then run the migration against that database once (`npx prisma migrate deploy`, 
 Two tiers of data:
 
 - **Personal devotional data** (rule-of-life progress, prayer log, journal, notification preferences) stays in the browser via `localStorage`, namespaced per-device. It does not sync across devices or survive clearing site data — by design, for now.
-- **Brotherhood** (accounts, Cells, check-ins, the Cell feed, and personal contacts like a pastor) is real, server-backed state via Postgres + Prisma, with email/password accounts (Auth.js). A Cell is created or joined with a 6-character invite code; every member sees real check-ins and posts from every other member.
+- **Brotherhood** (accounts, Cells, check-ins, the Cell feed, and personal contacts like a pastor) is real, server-backed state via Postgres + Prisma, with email/password accounts (Auth.js). A Cell is created or joined with a invite code; every member sees real check-ins and posts from every other member.
 
 Next likely step: move personal devotional data to the same account system so it follows a signed-in user across devices too.

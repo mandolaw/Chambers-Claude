@@ -1,8 +1,13 @@
 "use client";
 import { useState } from "react";
 import { C, sr, sn } from "@/lib/theme";
-import { VERSE_TEXT } from "@/data/verses";
+import { getVerseText } from "@/data/verses";
 import { Lbl } from "@/components/atoms";
+
+// Sayings recognisable from the Desert Fathers tradition. Everything else is
+// labelled "In the spirit of" until it has been checked against a source.
+const TRADITIONAL_SAYINGS=["has escaped from three wars","day looks like fifty hours","Sit in your cell. Your cell","God knows that I love you","but never regretted silence.","life and your death are with your neighbor"];
+const sayingLabel=(d: any)=>(TRADITIONAL_SAYINGS.some(t=>d.fatherQuote.includes(t))&&!d.fatherQuote.includes("regretted being disliked")?"":"In the spirit of ")+d.father;
 
 export function StudyViewer({study, onBack, A}: {study: any; onBack: () => void; A: string}){
   const [dayIdx, setDayIdx] = useState(0);
@@ -25,7 +30,7 @@ export function StudyViewer({study, onBack, A}: {study: any; onBack: () => void;
             <div style={{...sn,fontSize:"9px",color:A,marginTop:"6px",letterSpacing:"1px"}}>— {d.ref}</div>
           </div>
         )}
-        <div style={{...sn,fontSize:"9px",color:A,marginBottom:"4px",textTransform:"uppercase",letterSpacing:"1px"}}>{d.father}</div>
+        <div style={{...sn,fontSize:"9px",color:A,marginBottom:"4px",textTransform:"uppercase",letterSpacing:"1px"}}>{sayingLabel(d)}</div>
         <div style={{...sr,fontStyle:"italic",fontSize:"13px",color:C.sand,marginBottom:"14px",lineHeight:1.6}}>"{d.fatherQuote}"</div>
         <div style={{fontSize:"13px",color:C.sand,marginBottom:"14px",lineHeight:1.6}}>{d.reflection}</div>
         <div style={{...sr,fontWeight:"bold",fontSize:"13px",color:A,textAlign:"center",margin:"14px 0",padding:"10px",border:`1px solid ${A}`,background:`${A}11`}}>{d.antirrhetic}</div>
@@ -43,7 +48,7 @@ export function StudyViewer({study, onBack, A}: {study: any; onBack: () => void;
 
 export function DayRow({d, i, isT, dk, done, onMark, A, weekPlan}: {d: any; i: number; isT: boolean; dk: string; done: boolean; onMark: (dk: string) => void; A: string; weekPlan: any}){
   const [expanded, setExpanded] = useState(isT);
-  const verseText = (VERSE_TEXT as any)[d.ref] || null;
+  const verseText = getVerseText(d.ref);
   return(
     <div>
       <div onClick={()=>setExpanded(e=>!e)} style={{display:"flex",alignItems:"center",gap:"12px",padding:"13px 14px",background:isT?`${A}07`:"transparent",cursor:"pointer"}}>

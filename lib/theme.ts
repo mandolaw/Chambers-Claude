@@ -19,5 +19,6 @@ export const SEASONS = {
 export const LITURGICAL_STYLE = {
   advent:     { a:"#7A8CB0", icon:"☽", bg:"linear-gradient(135deg, #1a2436 0%, #0B0B09 70%)", tagline:"A season of waiting. The night watch before dawn." },
   lent:       { a:"#7A6EA8", icon:"✠", bg:"linear-gradient(135deg, #221a36 0%, #0B0B09 70%)", tagline:"A season of stripping away. The desert, again." },
+  christmas:  { a:"#C8A86B", icon:"✦", bg:"linear-gradient(135deg, #2a2312 0%, #0B0B09 70%)", tagline:"The Word made flesh. Twelve days to behold him." },
   eastertide: { a:"#6A9E78", icon:"☩", bg:"linear-gradient(135deg, #16281c 0%, #0B0B09 70%)", tagline:"The tomb is empty. Fifty days to live like it." },
 };

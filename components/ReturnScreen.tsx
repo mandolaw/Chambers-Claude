@@ -7,7 +7,7 @@ import { selectPrayers } from "@/data/prayers";
 import { Lbl } from "@/components/atoms";
 import { GoldFlakes } from "@/components/GoldFlakes";
 
-export function ReturnScreen({days, onContinue, A}: {days: number; onContinue: () => void; A: string}){
+export function ReturnScreen({days, onContinue, A}: {days: number; onContinue: (a?: {seasons: string[]; needs: string[]}) => void; A: string}){
   const [seasons,setSeasons]=useState<string[]>([]);
   const [needs,setNeeds]=useState<string[]>([]);
   const [phase,setPhase]=useState("welcome");
@@ -37,7 +37,7 @@ export function ReturnScreen({days, onContinue, A}: {days: number; onContinue: (
         </div>
         <p style={{fontSize:"13px",color:C.dim,lineHeight:1.85,margin:"0 0 28px"}}>There is no shame here. The door was never locked. Tell us where you are right now and we'll give you a prayer to re-enter with.</p>
         <button onClick={()=>setPhase("intake")} style={{width:"100%",padding:"15px",background:`${A}18`,border:`1px solid ${A}55`,color:A,cursor:"pointer",...sn,fontSize:"8px",letterSpacing:"5px",textTransform:"uppercase",marginBottom:"10px"}}>Where I Am Now →</button>
-        <button onClick={onContinue} style={{background:"none",border:"none",color:`${C.dim}40`,padding:"10px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase"}}>Enter Without a Prayer</button>
+        <button onClick={()=>onContinue()} style={{background:"none",border:"none",color:`${C.dim}40`,padding:"10px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase"}}>Enter Without a Prayer</button>
       </div>
     </div>
   );
@@ -82,7 +82,7 @@ export function ReturnScreen({days, onContinue, A}: {days: number; onContinue: (
           <button onClick={()=>{if(ok){setPrayer(selectPrayers(seasons,needs)[0]);setPhase("prayer");}}} disabled={!ok} style={{width:"100%",padding:"14px",cursor:ok?"pointer":"default",...sn,fontSize:"8px",letterSpacing:"5px",textTransform:"uppercase",transition:"all 0.4s",marginBottom:"10px",background:ok?`${A}18`:"transparent",border:`1px solid ${ok?A:C.border}`,color:ok?A:C.dim}}>
             {ok?"Receive a Prayer →":"Select from both lists"}
           </button>
-          <button onClick={onContinue} style={{background:"none",border:"none",color:`${C.dim}40`,padding:"10px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase",width:"100%"}}>Skip — Enter the App</button>
+          <button onClick={()=>onContinue()} style={{background:"none",border:"none",color:`${C.dim}40`,padding:"10px",cursor:"pointer",...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase",width:"100%"}}>Skip — Enter the App</button>
         </div>
       </div>
     </div>
@@ -106,7 +106,7 @@ export function ReturnScreen({days, onContinue, A}: {days: number; onContinue: (
             </div>
           </div>
         </div>
-        <button onClick={onContinue} style={{width:"100%",marginTop:"20px",padding:"15px",background:`${A}18`,border:`1px solid ${A}55`,color:A,cursor:"pointer",...sn,fontSize:"8px",letterSpacing:"5px",textTransform:"uppercase"}}>Enter Chambers →</button>
+        <button onClick={()=>onContinue({seasons,needs})} style={{width:"100%",marginTop:"20px",padding:"15px",background:`${A}18`,border:`1px solid ${A}55`,color:A,cursor:"pointer",...sn,fontSize:"8px",letterSpacing:"5px",textTransform:"uppercase"}}>Enter Chambers →</button>
       </div>
     </div>
   );

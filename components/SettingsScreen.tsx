@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { C, sr, sn } from "@/lib/theme";
-import { LS, UID, usePersist } from "@/lib/storage";
+import { LS, UID, usePersist, dateKey } from "@/lib/storage";
 import { fireNotification, requestNotifyPermission } from "@/lib/notifications";
 import { Lbl } from "@/components/atoms";
 
@@ -68,7 +68,7 @@ function NotificationSettings(){
   const [permStatus,  setPermStatus]  = useState(
     (typeof Notification!=="undefined") ? Notification.permission : "unsupported"
   );
-  const [testSent, setTestSent] = useState(false);
+  const [testSent, setTestSent] = useState<""|"sent"|"failed">("");
 
   const enable = async () => {
     const res = await requestNotifyPermission();
@@ -78,8 +78,8 @@ function NotificationSettings(){
 
   const sendTest = () => {
     const ok = fireNotification("Chambers","This is a test — your reminders are working.");
-    setTestSent(ok);
-    setTimeout(()=>setTestSent(false),2500);
+    setTestSent(ok?"sent":"failed");
+    setTimeout(()=>setTestSent(""),ok?2500:6000);
   };
 
   if(permStatus==="unsupported") return (
@@ -126,7 +126,7 @@ function NotificationSettings(){
           )}
 
           <button onClick={sendTest} style={{width:"100%",padding:"10px",background:"transparent",border:"1px solid #242420",color:"#9A9080",cursor:"pointer",fontFamily:"'Futura',sans-serif",fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase"}}>
-            {testSent?"✓ Sent — check your notifications":"Send Test Notification"}
+            {testSent==="sent"?"✓ Sent — check your notifications":testSent==="failed"?"This browser blocked it — reminders won't show here":"Send Test Notification"}
           </button>
         </div>
       )}
@@ -137,16 +137,18 @@ function NotificationSettings(){
 export function SettingsScreen({onBack, onInstall}: {onBack: () => void; onInstall: () => void}){
   const [confirmed,setConfirmed]=useState(false);
   const [exported,setExported]=useState(false);
+  const [importError,setImportError]=useState(false);
+
+  const BACKUP_KEYS=["ruleDone","dayChecked","readDates","verseChecked","chalDone","prayerLog","checkinQs","journal","journalEntries","ruleHistory","monthNotes","selMonth","hasVisited","lastVisit","intakeAnswers","remindersOn","morningTime","eveningTime","recentPrayerIds"];
 
   const exportData=()=>{
-    const keys=["ruleDone","dayChecked","readDates","verseChecked","chalDone","prayerLog","checkinQs","journal","journalEntries","ruleHistory","monthNotes","selMonth","hasVisited","lastVisit"];
     const data: Record<string, any> ={_uid:UID,_exported:new Date().toISOString()};
-    keys.forEach(k=>{const v=LS.get(k,null);if(v!==null)data[k]=v;});
+    BACKUP_KEYS.forEach(k=>{const v=LS.get(k,null);if(v!==null)data[k]=v;});
     const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");
-    a.href=url;a.download=`chambers-backup-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();URL.revokeObjectURL(url);
+    a.href=url;a.download=`chambers-backup-${dateKey()}.json`;
+    a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     setExported(true);setTimeout(()=>setExported(false),3000);
   };
 
@@ -160,9 +162,10 @@ export function SettingsScreen({onBack, onInstall}: {onBack: () => void; onInsta
       reader.onload=ev=>{
         try{
           const data=JSON.parse((ev.target as FileReader).result as string);
-          Object.entries(data).forEach(([k,v])=>LS.set(k,v));
+          if(!data||!data._exported) throw new Error("not a Chambers backup");
+          BACKUP_KEYS.forEach(k=>{if(k in data) LS.set(k,data[k]);});
           window.location.reload();
-        }catch{console.error("Invalid backup file.");}
+        }catch{setImportError(true);setTimeout(()=>setImportError(false),5000);}
       };
       reader.readAsText(file);
     };
@@ -192,7 +195,7 @@ export function SettingsScreen({onBack, onInstall}: {onBack: () => void; onInsta
             {exported?"✓ Exported":"⊕  Export Data (JSON)"}
           </button>
           <button onClick={importData} style={{width:"100%",padding:"12px",background:"transparent",border:`1px solid ${C.border}`,color:C.dim,cursor:"pointer",...sn,fontSize:"8px",letterSpacing:"4px",textTransform:"uppercase"}}>
-            ᚱ  Restore from Backup
+            {importError?"That isn't a Chambers backup file":"ᚱ  Restore from Backup"}
           </button>
         </div>
       </div>

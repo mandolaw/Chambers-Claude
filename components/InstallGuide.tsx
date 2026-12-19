@@ -8,16 +8,16 @@ export function InstallGuide({onBack}: {onBack: () => void}){
 
   const steps={
     iphone:[
-      {n:"1",icon:"🌐",title:"Open Safari",body:"This must be Safari — not Chrome or another browser. Safari is the only browser on iPhone that supports Add to Home Screen."},
-      {n:"2",icon:"🔗",title:"Go to the Chambers URL",body:"Type or paste your Chambers Vercel URL into the address bar. Example: chambers-yourname.vercel.app"},
+      {n:"1",icon:"🌐",title:"Open Safari",body:"Safari is the most reliable way to add an app to your iPhone home screen. These steps are written for it."},
+      {n:"2",icon:"🔗",title:"Go to the Chambers URL",body:"Type or paste the Chambers link into the address bar."},
       {n:"3",icon:"⬆",title:"Tap the Share Button",body:"At the bottom of Safari, tap the Share button — the square with an arrow pointing upward."},
       {n:"4",icon:"➕",title:"Tap 'Add to Home Screen'",body:"Scroll down in the share sheet until you see 'Add to Home Screen.' Tap it."},
       {n:"5",icon:"⌂",title:"Name it 'Chambers'",body:"The name field will pre-fill. Make sure it says Chambers. Then tap Add in the top right corner."},
-      {n:"6",icon:"✦",title:"Find it on your Home Screen",body:"Chambers now appears on your iPhone home screen as a full-screen app. No browser bar. No distractions. Tap to enter."},
+      {n:"6",icon:"✦",title:"Find it on your Home Screen",body:"Chambers now appears on your iPhone home screen as a full-screen app. Start your journal here, not in Safari — iPhone keeps the two separate. Already wrote in Safari? Use Settings to export there, then restore here."},
     ],
     android:[
       {n:"1",icon:"🌐",title:"Open Chrome",body:"Open Google Chrome on your Android device. Other browsers may work but Chrome is most reliable for this feature."},
-      {n:"2",icon:"🔗",title:"Go to the Chambers URL",body:"Type or paste your Chambers Vercel URL into the address bar. Example: chambers-yourname.vercel.app"},
+      {n:"2",icon:"🔗",title:"Go to the Chambers URL",body:"Type or paste the Chambers link into the address bar."},
       {n:"3",icon:"⋮",title:"Tap the Three-Dot Menu",body:"In the top right corner of Chrome, tap the three vertical dots to open the menu."},
       {n:"4",icon:"➕",title:"Tap 'Add to Home Screen'",body:"Find and tap 'Add to Home Screen' in the menu. Chrome may also show a banner at the bottom — you can tap that instead."},
       {n:"5",icon:"⌂",title:"Name it 'Chambers' and Add",body:"Confirm the name is Chambers. Tap Add. Android may ask if you want to Add automatically or Add to Home Screen — choose Add to Home Screen."},
@@ -45,7 +45,7 @@ export function InstallGuide({onBack}: {onBack: () => void}){
             Once installed, Chambers opens full-screen from your home screen like any native app. No browser bar. No address field. Just the app.
           </p>
           <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.78,margin:0}}>
-            It works offline. Your data stays on your device. Nothing is tracked. This is your cell — private, fast, always ready.
+            After the first visit it opens without a connection. Your journal and prayers stay on your device. Your Cell needs a connection and an account. This is your cell — private and always ready.
           </p>
         </div>
 
@@ -70,23 +70,6 @@ export function InstallGuide({onBack}: {onBack: () => void}){
                 </div>
                 <span style={{marginLeft:"auto",color:gold,fontSize:"18px"}}>›</span>
               </button>
-            </div>
-
-            {/* Vercel note */}
-            <div style={{marginTop:"28px",borderTop:"1px solid #242420",paddingTop:"22px"}}>
-              <div style={{...sn,fontSize:"7px",letterSpacing:"4px",textTransform:"uppercase",color:"#9A9080",marginBottom:"12px"}}>Don't Have a URL Yet?</div>
-              <div style={{padding:"14px",background:"#131311",border:"1px solid #242420",marginBottom:"10px"}}>
-                <div style={{...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase",color:gold,marginBottom:"8px"}}>Step 1 — Create a Free Vercel Account</div>
-                <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.75,margin:0}}>Go to <span style={{color:gold}}>vercel.com</span> and sign up for free. No credit card required.</p>
-              </div>
-              <div style={{padding:"14px",background:"#131311",border:"1px solid #242420",marginBottom:"10px"}}>
-                <div style={{...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase",color:gold,marginBottom:"8px"}}>Step 2 — Upload the App File</div>
-                <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.75,margin:0}}>In Vercel, create a new project. Upload the Chambers JSX file. Vercel builds and deploys it automatically in under 60 seconds.</p>
-              </div>
-              <div style={{padding:"14px",background:"#131311",border:"1px solid #242420"}}>
-                <div style={{...sn,fontSize:"7px",letterSpacing:"3px",textTransform:"uppercase",color:gold,marginBottom:"8px"}}>Step 3 — Copy Your URL</div>
-                <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.75,margin:0}}>Vercel gives you a URL like <span style={{color:gold}}>chambers-abc123.vercel.app</span>. That is your app. Share it with your brothers. Each man adds it to his own home screen.</p>
-              </div>
             </div>
           </div>
         )}
@@ -119,7 +102,7 @@ export function InstallGuide({onBack}: {onBack: () => void}){
               <div style={{fontSize:"28px",marginBottom:"8px"}}>✦</div>
               <div style={{...sr,fontSize:"16px",color:"#F2EDE0",marginBottom:"6px"}}>You're in.</div>
               <p style={{...sn,fontSize:"9px",color:"#9A9080",letterSpacing:"2px",textTransform:"uppercase",margin:"0 0 14px"}}>Chambers lives on your phone now.</p>
-              <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.78,margin:0}}>Share your Vercel URL with your brothers. Every man in your cell adds it the same way. One URL. Everyone in.</p>
+              <p style={{fontSize:"13px",color:"#9A9080",lineHeight:1.78,margin:0}}>Share the Chambers link with your brothers. Every man in your cell adds it the same way. One URL. Everyone in.</p>
             </div>
 
             <button onClick={()=>setPlatform(null)} style={{width:"100%",marginTop:"14px",padding:"12px",background:"transparent",border:"1px solid #242420",color:"#9A9080",cursor:"pointer",...sn,fontSize:"8px",letterSpacing:"3px",textTransform:"uppercase"}}>← Back to Device Selection</button>

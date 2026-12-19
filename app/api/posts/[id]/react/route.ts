@@ -16,6 +16,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const kind = body?.kind;
   if (!KINDS.has(kind)) return NextResponse.json({ error: "Invalid reaction kind." }, { status: 400 });
 
+  // Only members of the post's own Cell may react to it
+  const post = await prisma.cellPost.findUnique({ where: { id: postId }, select: { cellId: true } });
+  const membership = post && (await prisma.membership.findUnique({ where: { userId_cellId: { userId, cellId: post.cellId } } }));
+  if (!membership) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
   const existing = await prisma.reaction.findUnique({
     where: { postId_userId: { postId, userId } },
   });

@@ -15,10 +15,14 @@ export function useContacts(enabled: boolean) {
       return;
     }
     setLoading(true);
-    const res = await fetch("/api/contacts");
-    if (res.ok) {
-      const data = await res.json();
-      setContacts(data.contacts || []);
+    try {
+      const res = await fetch("/api/contacts");
+      if (res.ok) {
+        const data = await res.json();
+        setContacts(data.contacts || []);
+      }
+    } catch {
+      // Offline — keep whatever is already showing
     }
     setLoading(false);
   }, [enabled]);

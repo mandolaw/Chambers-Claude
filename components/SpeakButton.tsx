@@ -1,10 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { C } from "@/lib/theme";
 import { speakText, stopSpeaking } from "@/lib/speech";
 
 export function SpeakButton({ text, A, size = 13, label = "" }: { text: string; A: string; size?: number; label?: string }) {
   const [playing, setPlaying] = useState(false);
+  const playingRef = useRef(false);
+  useEffect(() => { playingRef.current = playing; }, [playing]);
+  useEffect(() => () => { if (playingRef.current) stopSpeaking(); }, []); // stop when leaving the screen
   const toggle = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (playing) {

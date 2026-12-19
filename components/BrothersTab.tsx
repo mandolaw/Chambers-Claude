@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { C, sr, sn } from "@/lib/theme";
 import { usePersist } from "@/lib/storage";
+import { smsHref, mailHref } from "@/lib/contactLinks";
 import { DEFAULT_CKQ, CONFESS_PROMPTS } from "@/data/examen";
 import { Lbl } from "@/components/atoms";
 import { useCell } from "@/hooks/useCell";
@@ -17,13 +18,21 @@ const PASTOR_TEMPLATES = [
 export function BrothersTab({ A }: { A: string }) {
   const { data: session, status } = useSession();
   const signedIn = status === "authenticated";
-  const { cell, members, posts, loading, error, createCell, joinCell, checkIn, addPost, react } = useCell(signedIn);
+  // With no connection the session check fails and looks the same as "signed out".
+  // Ask the server before telling a signed-in man to sign in.
+  const [reachable, setReachable] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (status === "unauthenticated") fetch("/api/auth/session").then((r) => setReachable(r.ok), () => setReachable(false));
+  }, [status]);
+  const { cell, members, posts, loading, loaded, error, createCell, joinCell, checkIn, addPost, react, leaveCell, refresh } = useCell(signedIn);
   const { contacts, addContact, updateContact, removeContact } = useContacts(signedIn);
 
   const [checkinQs] = usePersist("checkinQs", DEFAULT_CKQ);
   const [showCellInput, setShowCellInput] = useState(false);
   const [cellDraft, setCellDraft] = useState("");
-  const [redSent, setRedSent] = useState(false);
+  const [redState, setRedState] = useState<"" | "sending" | "sent" | "failed">("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [cellName, setCellName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,6 +48,19 @@ export function BrothersTab({ A }: { A: string }) {
   const myId = (session?.user as any)?.id;
   const me = members.find((m) => m.id === myId);
   const checkedInCount = members.filter((m) => m.checkedIn).length;
+
+  if (status === "loading" || (!signedIn && reachable === null)) {
+    return <div style={{ padding: "40px", textAlign: "center", color: C.dim, fontSize: "12px" }}>Loading your cell…</div>;
+  }
+
+  if (!signedIn && !reachable) {
+    return (
+      <div style={{ padding: "40px 24px", textAlign: "center" }}>
+        <p style={{ fontSize: "13px", color: C.dim, lineHeight: 1.8, margin: "0 0 16px" }}>Can't connect right now. Your Cell will be here when you're back online. The Rule, the Way and Prayer all work without a connection.</p>
+        <button onClick={() => window.location.reload()} style={{ background: `${A}18`, border: `1px solid ${A}55`, color: A, padding: "11px 18px", cursor: "pointer", ...sn, fontSize: "8px", letterSpacing: "3px", textTransform: "uppercase" }}>Try Again</button>
+      </div>
+    );
+  }
 
   if (!signedIn) {
     return (
@@ -56,6 +78,15 @@ export function BrothersTab({ A }: { A: string }) {
 
   if (loading) {
     return <div style={{ padding: "40px", textAlign: "center", color: C.dim, fontSize: "12px" }}>Loading your cell…</div>;
+  }
+
+  if (!loaded) {
+    return (
+      <div style={{ padding: "40px 24px", textAlign: "center" }}>
+        <p style={{ fontSize: "13px", color: C.dim, lineHeight: 1.8, margin: "0 0 16px" }}>Can't reach your Cell right now. Check your connection.</p>
+        <button onClick={refresh} style={{ background: `${A}18`, border: `1px solid ${A}55`, color: A, padding: "11px 18px", cursor: "pointer", ...sn, fontSize: "8px", letterSpacing: "3px", textTransform: "uppercase" }}>Try Again</button>
+      </div>
+    );
   }
 
   if (!cell) {
@@ -130,8 +161,9 @@ export function BrothersTab({ A }: { A: string }) {
           </div>
           <textarea value={pMsg} onChange={(e) => setPMsg(e.target.value)} placeholder="Or write your own..." style={{ width: "100%", minHeight: "90px", background: C.surface, border: `1px solid ${C.border}`, padding: "12px", color: C.sand, fontSize: "13px", lineHeight: 1.75, ...sr, resize: "vertical", outline: "none", boxSizing: "border-box", marginBottom: "13px" }} />
           <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
-            {pTarget.phone && <a href={`sms:${pTarget.phone}?body=${encodeURIComponent(pMsg || PASTOR_TEMPLATES[0])}`} style={{ display: "block", textAlign: "center", background: `${A}18`, border: `1px solid ${A}55`, color: A, padding: "12px", ...sn, fontSize: "8px", letterSpacing: "4px", textTransform: "uppercase", textDecoration: "none", boxSizing: "border-box" }}>💬 Send via SMS</a>}
-            {pTarget.email && <a href={`mailto:${pTarget.email}?subject=I need pastoral counsel&body=${encodeURIComponent(pMsg || PASTOR_TEMPLATES[0])}`} style={{ display: "block", textAlign: "center", background: "transparent", border: `1px solid ${A}40`, color: A, padding: "12px", ...sn, fontSize: "8px", letterSpacing: "4px", textTransform: "uppercase", textDecoration: "none", boxSizing: "border-box" }}>✉ Send via Email</a>}
+            {pTarget.phone && <a href={smsHref(pTarget.phone, pMsg || PASTOR_TEMPLATES[0])} style={{ display: "block", textAlign: "center", background: `${A}18`, border: `1px solid ${A}55`, color: A, padding: "12px", ...sn, fontSize: "8px", letterSpacing: "4px", textTransform: "uppercase", textDecoration: "none", boxSizing: "border-box" }}>💬 Send via SMS</a>}
+            {pTarget.email && <a href={mailHref(pTarget.email, "I need pastoral counsel", pMsg || PASTOR_TEMPLATES[0])} style={{ display: "block", textAlign: "center", background: "transparent", border: `1px solid ${A}40`, color: A, padding: "12px", ...sn, fontSize: "8px", letterSpacing: "4px", textTransform: "uppercase", textDecoration: "none", boxSizing: "border-box" }}>✉ Send via Email</a>}
+            {!pTarget.phone && !pTarget.email && <div style={{ textAlign: "center", padding: "14px", border: `1px solid ${C.border}`, color: C.dim, fontSize: "12px" }}>No phone or email saved for {pTarget.name}. Go back and tap ✏ to add one.</div>}
           </div>
         </div>
       );
@@ -195,10 +227,10 @@ export function BrothersTab({ A }: { A: string }) {
       <div style={{ padding: "20px 18px 0" }}>
         <button onClick={() => setReachView(null)} style={{ background: "none", border: "none", cursor: "pointer", color: C.dim, ...sn, fontSize: "8px", letterSpacing: "3px", textTransform: "uppercase", marginBottom: "18px", padding: 0 }}>← Back</button>
         <h2 style={{ ...sr, fontSize: "18px", fontWeight: "normal", margin: "0 0 7px", color: C.cream }}>Reach Out to a Brother</h2>
-        <p style={{ fontSize: "13px", color: C.dim, lineHeight: 1.75, margin: "0 0 16px" }}>You don't have to fight alone. The fastest way is the Red Button below, or email a brother directly.</p>
+        <p style={{ fontSize: "13px", color: C.dim, lineHeight: 1.75, margin: "0 0 16px" }}>You don't have to fight alone. Email a brother directly. If it's urgent, call or text him — nobody gets an alert from the app.</p>
         {members.filter((m) => m.id !== myId).map((m, i) => (
           <div key={m.id}>
-            <a href={`mailto:${m.email}?subject=I need prayer&body=${encodeURIComponent("I'm struggling and need prayer. Can we talk?")}`} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "11px 0", textDecoration: "none" }}>
+            <a href={mailHref(m.email, "I need prayer", "I'm struggling and need prayer. Can we talk?")} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "11px 0", textDecoration: "none" }}>
               <div style={{ width: "36px", height: "36px", borderRadius: "50%", border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", ...sr, fontSize: "14px", color: C.dim, background: C.surface, flexShrink: 0 }}>{m.name[0]?.toUpperCase()}</div>
               <span style={{ ...sr, fontSize: "14px", color: C.sand, flex: 1 }}>{m.name}</span>
               <span style={{ color: A, fontSize: "11px" }}>✉ Email</span>
@@ -215,16 +247,22 @@ export function BrothersTab({ A }: { A: string }) {
   return (
     <div style={{ padding: "20px 18px 0" }}>
       <div style={{ marginBottom: "18px" }}>
-        {!redSent ? (
-          <button onClick={() => { setRedSent(true); addPost("🚨 I need prayer right now. Please pray for me.", "prayer"); setTimeout(() => setRedSent(false), 10000); }}
+        {!redState ? (
+          <button onClick={async () => {
+            setRedState("sending");
+            setRedState((await addPost("🚨 I need prayer right now. Please pray for me.", "prayer")) ? "sent" : "failed");
+            setTimeout(() => setRedState(""), 20000);
+          }}
             style={{ width: "100%", padding: "14px", background: `${C.red}18`, border: `1px solid ${C.red}60`, color: "#E8AAAA", cursor: "pointer", ...sn, fontSize: "8px", letterSpacing: "5px", textTransform: "uppercase", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
             <span style={{ fontSize: "16px" }}>✠</span>I Need Prayer Right Now
           </button>
         ) : (
-          <div style={{ width: "100%", padding: "14px", background: `${C.green}12`, border: `1px solid ${C.green}40`, textAlign: "center", ...sn, fontSize: "8px", letterSpacing: "4px", textTransform: "uppercase", color: C.green, boxSizing: "border-box" }}>
-            ✦ Sent — Your brothers are praying.
-          </div>
+          <button onClick={() => setReachView("brother")} style={{ width: "100%", padding: "14px", background: `${C.red}18`, border: `1px solid ${C.red}60`, color: "#E8AAAA", cursor: "pointer", textAlign: "center", ...sn, fontSize: "8px", letterSpacing: "3px", lineHeight: 1.8, textTransform: "uppercase" }}>
+            {redState === "sending" ? "Posting to your cell…" : redState === "sent" ? "Posted. Your cell sees it when they open the app." : "Not posted — couldn't reach your cell."}
+            <br />Tap to reach a brother now →
+          </button>
         )}
+        {(error || actionError) && <div role="alert" style={{ color: "#E8AAAA", fontSize: "12px", marginTop: "10px", lineHeight: 1.6 }}>{actionError || `${error} Showing the last update.`}</div>}
       </div>
 
       <div style={{ padding: "14px 16px", background: C.surface, border: `1px solid ${checkedInCount === members.length && members.length > 0 ? C.green : C.gold}40`, marginBottom: "18px" }}>
@@ -252,10 +290,17 @@ export function BrothersTab({ A }: { A: string }) {
         </div>
         {showCellInput && (
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, padding: "13px", marginBottom: "11px" }}>
-            <textarea value={cellDraft} onChange={(e) => setCellDraft(e.target.value)} placeholder="A verse, a weight, a prayer — one word for your brothers..." rows={3}
+            <textarea value={cellDraft} maxLength={2000} onChange={(e) => setCellDraft(e.target.value)} placeholder="A verse, a weight, a prayer — one word for your brothers..." rows={3}
               style={{ width: "100%", background: C.raised, border: `1px solid ${C.border}`, padding: "10px 12px", color: C.cream, fontSize: "14px", ...sr, outline: "none", boxSizing: "border-box", resize: "none", lineHeight: 1.75, marginBottom: "9px" }} />
             <div style={{ display: "flex", gap: "8px" }}>
-              <button onClick={() => { if (cellDraft.trim()) { addPost(cellDraft.trim(), "verse"); setCellDraft(""); setShowCellInput(false); } }} style={{ flex: 1, background: `${A}18`, border: `1px solid ${A}50`, color: A, padding: "9px", cursor: "pointer", ...sn, fontSize: "7px", letterSpacing: "3px", textTransform: "uppercase" }}>Leave It</button>
+              <button disabled={busy} onClick={async () => {
+                if (!cellDraft.trim()) return;
+                setBusy(true);
+                const ok = await addPost(cellDraft.trim(), "verse");
+                setBusy(false);
+                setActionError(ok ? null : "That didn't post. Your words are still here — try again.");
+                if (ok) { setCellDraft(""); setShowCellInput(false); }
+              }} style={{ flex: 1, background: `${A}18`, border: `1px solid ${A}50`, color: A, padding: "9px", cursor: "pointer", ...sn, fontSize: "7px", letterSpacing: "3px", textTransform: "uppercase" }}>{busy ? "Posting…" : "Leave It"}</button>
               <button onClick={() => { setShowCellInput(false); setCellDraft(""); }} style={{ background: "transparent", border: `1px solid ${C.border}`, color: C.dim, padding: "9px 13px", cursor: "pointer", ...sn, fontSize: "7px", textTransform: "uppercase" }}>Cancel</button>
             </div>
           </div>
@@ -297,7 +342,7 @@ export function BrothersTab({ A }: { A: string }) {
               <div style={{ ...sn, fontSize: "8px", color: m.checkedIn ? A : C.dim, letterSpacing: "1px" }}>{m.checkedIn ? "✓  Checked in this week" : "Not checked in yet"}</div>
             </div>
             {m.id === myId && !m.checkedIn && (
-              <button onClick={checkIn} style={{ background: "transparent", border: `1px solid ${C.hi}`, color: C.dim, padding: "6px 10px", cursor: "pointer", ...sn, fontSize: "7px", letterSpacing: "1px", textTransform: "uppercase" }}>Check In</button>
+              <button onClick={async () => setActionError((await checkIn()) ? null : "Couldn't check you in. Try again.")} style={{ background: "transparent", border: `1px solid ${C.hi}`, color: C.dim, padding: "6px 10px", cursor: "pointer", ...sn, fontSize: "7px", letterSpacing: "1px", textTransform: "uppercase" }}>Check In</button>
             )}
           </div>
           {i < members.length - 1 && <div style={{ height: "1px", background: "rgba(200,168,107,0.09)" }} />}
@@ -327,6 +372,13 @@ export function BrothersTab({ A }: { A: string }) {
             <div key={i} style={{ padding: "8px 0", borderBottom: `1px solid ${C.border}`, fontSize: "13px", color: C.sand, opacity: 0.6, lineHeight: 1.65 }}>{p}</div>
           ))}
         </div>
+        <button onClick={async () => {
+          if (!confirmLeave) { setConfirmLeave(true); setTimeout(() => setConfirmLeave(false), 5000); return; }
+          setConfirmLeave(false);
+          setActionError((await leaveCell()) ? null : "Couldn't leave the cell. Try again.");
+        }} style={{ width: "100%", marginTop: "24px", background: "transparent", border: "1px solid #8A3A3A", color: "#C87A7A", padding: "11px", cursor: "pointer", ...sn, fontSize: "8px", letterSpacing: "2px", textTransform: "uppercase" }}>
+          {confirmLeave ? "Tap again — this deletes your posts here" : "Leave This Cell"}
+        </button>
       </div>
     </div>
   );

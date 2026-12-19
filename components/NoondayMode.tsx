@@ -6,7 +6,7 @@ import { CandleTimer } from "@/components/CandleTimer";
 
 export function NoondayMode({A, onDismiss}: {A: string; onDismiss: () => void}){
   const hour=new Date().getHours();
-  const noondayPrayer=NOONDAY_PRAYERS[Math.floor(Math.random()*NOONDAY_PRAYERS.length)];
+  const [noondayPrayer]=useState(()=>NOONDAY_PRAYERS[Math.floor(Math.random()*NOONDAY_PRAYERS.length)]);
   const [showTimer,setShowTimer]=useState(false);
 
   if(showTimer) return <CandleTimer A={A} onClose={()=>setShowTimer(false)}/>;

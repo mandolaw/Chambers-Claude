@@ -1,3 +1,5 @@
+import { SEASONS } from "@/lib/theme";
+
 function computeEasterDate(year: number){
   // Anonymous Gregorian algorithm (Meeus/Jones/Butcher)
   const a = year % 19;
@@ -37,12 +39,11 @@ function nearestSunday(date: Date, direction = -1){
   return addDays(d, offset);
 }
 
-// Advent 1 = the 4th Sunday before Christmas (i.e. Sunday on/before Dec 25,
-// then back 3 more full weeks). This matches the actual liturgical calendar.
+// Advent 1 = the 4th Sunday before Christmas (i.e. the last Sunday BEFORE
+// Dec 25, then back 3 more full weeks). This matches the actual liturgical calendar.
 function getAdventStart(year: number){
-  const christmas = new Date(year, 11, 25);
-  const sundayOnOrBeforeChristmas = nearestSunday(christmas, -1);
-  return addDays(sundayOnOrBeforeChristmas, -21);
+  const christmasEve = new Date(year, 11, 24);
+  return addDays(nearestSunday(christmasEve, -1), -21);
 }
 
 // Returns the full set of key dates for a given calendar year's Easter cycle
@@ -54,7 +55,7 @@ function getLiturgicalDates(year: number){
   const goodFriday = addDays(easter, -2);
   const holySaturday = addDays(easter, -1);
   const pentecost = addDays(easter, 49); // 7 weeks after Easter
-  const eastertideEnd = pentecost;
+  const eastertideEnd = addDays(pentecost, 1); // exclusive — Pentecost is day 50
 
   // Advent: the 4th Sunday before Christmas (real liturgical rule)
   const christmas = new Date(year, 11, 25);
@@ -85,6 +86,20 @@ export function getCurrentLiturgicalSeason(now = new Date()){
       dayNumber: dayNum, totalDays,
       startDate: thisYear.adventStart, endDate: thisYear.christmas,
       percentComplete: Math.min(100, Math.round((dayNum / totalDays) * 100)),
+    };
+  }
+
+  // Christmastide: the twelve days, Dec 25 – Jan 5 (crosses the new year)
+  const christmasYear = now.getMonth() === 0 ? year - 1 : year;
+  const christmasStart = new Date(christmasYear, 11, 25);
+  const epiphany = new Date(christmasYear + 1, 0, 6);
+  if (inRange(christmasStart, epiphany)) {
+    const dayNum = daysBetween(new Date(christmasStart), new Date(now)) + 1;
+    return {
+      id: "christmas", label: "Christmastide", isSpecial: true,
+      dayNumber: dayNum, totalDays: 12,
+      startDate: christmasStart, endDate: epiphany,
+      percentComplete: Math.round((dayNum / 12) * 100),
     };
   }
 
@@ -122,6 +137,16 @@ export function getCurrentLiturgicalSeason(now = new Date()){
   };
 }
 
+// The season shown in the header and used for the accent colour. Follows the
+// real calendar; month themes only decide it during Ordinary Time.
+const CHRISTMAS_SEASON={a:"#C8A86B",icon:"✦",label:"Christmastide",sub:"White & gold — the Word made flesh"};
+export function getSeasonTheme(monthSeason: string){
+  const lit=getCurrentLiturgicalSeason();
+  if(lit.id==="christmas") return CHRISTMAS_SEASON;
+  if(lit.isSpecial) return SEASONS[lit.id==="eastertide"?"easter":lit.id];
+  return ["advent","lent","easter"].includes(monthSeason)?SEASONS.ordinary:SEASONS[monthSeason];
+}
+
 // Convenience: how many days until the next special season begins (for
 // a "coming soon" teaser during Ordinary Time — a Netflix-style trailer).
 export function getNextSpecialSeason(now = new Date()){
@@ -132,7 +157,7 @@ export function getNextSpecialSeason(now = new Date()){
   const candidates = [
     { id: "advent", label: "Advent", start: thisYear.adventStart },
     { id: "lent", label: "Lent", start: thisYear.ashWednesday },
-    { id: "advent", label: "Advent", start: nextYear.adventStart },
+    { id: "lent", label: "Lent", start: nextYear.ashWednesday },
   ].filter(c => c.start > now).sort((a,b) => a.start.getTime() - b.start.getTime());
 
   if (candidates.length === 0) return null;

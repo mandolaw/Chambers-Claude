@@ -9,7 +9,7 @@ export function SeasonalHero({ onEnterSeason }: { onEnterSeason: (id: string) =>
 
   if (liturgical.isSpecial) {
     const style = LITURGICAL_STYLE[liturgical.id] || LITURGICAL_STYLE.advent;
-    const isHolyWeek = liturgical.isHolyWeek;
+    const isHolyWeek = liturgical.label === "Holy Week";
     return (
       <div
         onClick={() => onEnterSeason(liturgical.id)}

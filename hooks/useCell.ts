@@ -22,6 +22,7 @@ export function useCell(enabled: boolean) {
   const [members, setMembers] = useState<CellMember[]>([]);
   const [posts, setPosts] = useState<CellPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false); // true once the server has answered, so a failed load never looks like "no cell"
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -29,7 +30,6 @@ export function useCell(enabled: boolean) {
       setLoading(false);
       return;
     }
-    setLoading(true);
     try {
       const res = await fetch("/api/cells/mine");
       if (!res.ok) throw new Error("Could not load your cell.");
@@ -37,9 +37,10 @@ export function useCell(enabled: boolean) {
       setCell(data.cell);
       setMembers(data.members || []);
       setPosts(data.posts || []);
+      setLoaded(true);
       setError(null);
     } catch (e: any) {
-      setError(e.message || "Something went wrong.");
+      setError("Can't reach your Cell right now.");
     } finally {
       setLoading(false);
     }
@@ -47,7 +48,16 @@ export function useCell(enabled: boolean) {
 
   useEffect(() => {
     refresh();
-  }, [refresh]);
+    if (!enabled) return;
+    // Keep the feed current while the tab is open and visible
+    const tick = () => { if (document.visibilityState === "visible") refresh(); };
+    const id = setInterval(tick, 20000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [refresh, enabled]);
 
   const createCell = useCallback(
     async (name: string) => {
@@ -79,37 +89,56 @@ export function useCell(enabled: boolean) {
     [refresh]
   );
 
+  // These return true only when the server confirmed the action
   const checkIn = useCallback(async () => {
-    if (!cell) return;
-    await fetch(`/api/cells/${cell.id}/checkin`, { method: "POST" });
+    if (!cell) return false;
+    const ok = await fetch(`/api/cells/${cell.id}/checkin`, { method: "POST" }).then((r) => r.ok, () => false);
     await refresh();
+    return ok;
   }, [cell, refresh]);
 
   const addPost = useCallback(
     async (text: string, type: string = "prayer") => {
-      if (!cell) return;
-      const res = await fetch(`/api/cells/${cell.id}/posts`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, type }),
-      });
-      const data = await res.json();
-      if (res.ok) setPosts((p) => [data.post, ...p]);
+      if (!cell) return false;
+      try {
+        const res = await fetch(`/api/cells/${cell.id}/posts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, type }),
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        setPosts((p) => [data.post, ...p.filter((x) => x.id !== data.post.id)]);
+        return true;
+      } catch {
+        return false;
+      }
     },
     [cell]
   );
 
   const react = useCallback(async (postId: string, kind: "cross" | "flame") => {
-    const res = await fetch(`/api/posts/${postId}/react`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/posts/${postId}/react`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
       setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, marks: data.marks, myMark: data.myMark } : p)));
+      return true;
+    } catch {
+      return false;
     }
   }, []);
 
-  return { cell, members, posts, loading, error, createCell, joinCell, checkIn, addPost, react, refresh };
+  const leaveCell = useCallback(async () => {
+    if (!cell) return false;
+    const ok = await fetch(`/api/cells/${cell.id}/leave`, { method: "POST" }).then((r) => r.ok, () => false);
+    await refresh();
+    return ok;
+  }, [cell, refresh]);
+
+  return { cell, members, posts, loading, loaded, error, createCell, joinCell, checkIn, addPost, react, leaveCell, refresh };
 }
