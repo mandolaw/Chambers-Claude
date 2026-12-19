@@ -37,6 +37,9 @@ export default function LoginPage() {
         <button type="submit" disabled={busy} style={{ width: "100%", padding: "13px", background: `${C.gold}18`, border: `1px solid ${C.gold}55`, color: C.gold, cursor: "pointer", ...sn, fontSize: "8px", letterSpacing: "5px", textTransform: "uppercase", marginBottom: "12px" }}>
           {busy ? "Signing In…" : "Sign In"}
         </button>
+        <a href="/forgot" style={{ display: "block", textAlign: "center", ...sn, fontSize: "11px", color: C.dim, letterSpacing: "1px", textDecoration: "none", marginBottom: "12px" }}>
+          Forgot your password?
+        </a>
         <a href="/signup" style={{ display: "block", textAlign: "center", ...sn, fontSize: "9px", color: C.dim, letterSpacing: "1px", textDecoration: "none" }}>
           Need an account? Sign up
         </a>
